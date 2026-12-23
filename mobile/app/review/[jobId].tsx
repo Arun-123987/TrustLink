@@ -72,10 +72,6 @@ export default function ReviewScreen() {
         );
       }
     } catch (error: any) {
-      console.log(
-        "Review error:",
-        error?.response?.data || error
-      );
 
       Alert.alert(
         "Review Failed",

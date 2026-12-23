@@ -1,11 +1,9 @@
 import React from "react";
-import { Image } from "react-native";
-import { pickProfileImage } from "@/src/services/imagePicker";
 import { useWorkerRegistration } from "@/src/context/WorkerRegistrationContext";
-import { Switch } from "react-native";
 import { getCurrentLocation } from "@/src/services/locationService";
 
 import {
+  Switch,
   View,
   Text,
   TextInput,
@@ -41,7 +39,6 @@ export default function RegisterWorkerScreen() {
       ],
     };
 
-    console.log("📍 Worker Location:", workerLocation);
 
     updateWorkerData({
       isAvailable: available,
@@ -50,23 +47,12 @@ export default function RegisterWorkerScreen() {
 
     Alert.alert("Success", "Location captured");
   } catch (error) {
-    console.log("❌ Location Error:", error);
     Alert.alert("Error", error.message);
   } finally {
     setLoadingLocation(false);
   }
 };
 
-
-const selectImage = async () => {
-  const image = await pickProfileImage();
-
-  if (!image) return;
-
-  updateWorkerData({
-    profilePhoto: image.uri,
-  });
-};
 
   const {
     control,
@@ -85,12 +71,14 @@ const selectImage = async () => {
   });
 
   const onSubmit = (data) => {
+    if (!workerData.location) return Alert.alert("Capture your work location first");
     if (Number(data.minRate) > Number(data.maxRate)) {
       Alert.alert("Error", "Minimum rate cannot be greater than maximum.");
       return;
     }
 
     updateWorkerData({
+      isAvailable: available,
       fullName: data.fullName.trim(),
       experience: Number(data.experience),
       hourlyRate: {
@@ -114,10 +102,10 @@ const selectImage = async () => {
       contentContainerStyle={{ padding: 20 }}
       showsVerticalScrollIndicator={false}
     >
-      <Text style={styles.label}>Current Location</Text>
+      <Text style={styles.label}>TrustLink stores your work location to match you with nearby customers.</Text>
 
       <TouchableOpacity
-  onPress={() => router.back()}
+  onPress={() => router.canGoBack() ? router.back() : router.replace("/role-select")}
   style={styles.backButton}
 >
   <Text style={styles.backButtonText}>← Back</Text>
@@ -145,21 +133,6 @@ const selectImage = async () => {
   />
 </View>
       <Text style={styles.title}>Worker Registration</Text>
-      <TouchableOpacity
-  style={styles.imageContainer}
-  onPress={selectImage}
->
-  {workerData.profilePhoto ? (
-  <Image
-    source={{ uri: workerData.profilePhoto }}
-    style={styles.image}
-  />
-) : (
-  <Text style={styles.imageText}>
-    Select Profile Photo
-  </Text>
-)}
-</TouchableOpacity>
       <Text style={styles.label}>Full Name</Text>
       
       <Controller

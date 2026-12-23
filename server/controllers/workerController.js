@@ -16,9 +16,12 @@ const registerWorker = async (req, res) => {
       serviceRadius,
       languages,
       bio,
-      profilePhoto,
       location,
     } = req.body;
+
+    if (req.user.role !== "pending") {
+      return res.status(409).json({ success: false, message: "Role already selected" });
+    }
 
     // Check if worker profile already exists
     const existingWorker = await Worker.findOne({
@@ -42,9 +45,8 @@ const registerWorker = async (req, res) => {
       serviceRadius,
       languages,
       bio,
-      profilePhoto,
       location,
-      isAvailable: false,
+      isAvailable: req.body.isAvailable === true,
       verificationStatus: "pending",
     });
 
@@ -58,7 +60,7 @@ const registerWorker = async (req, res) => {
       worker,
     });
   } catch (error) {
-    console.error(error);
+    console.error(error.name);
 
     return res.status(500).json({
       success: false,
@@ -66,6 +68,13 @@ const registerWorker = async (req, res) => {
     });
   }
 };
+
+const publicWorker = ({ _id, fullName, skills, experience, hourlyRate,
+  serviceRadius, languages, bio, profilePhoto, reputationScore, verificationStatus, isAvailable }) => ({
+  _id, fullName, skills, experience, hourlyRate, serviceRadius, languages, bio,
+  profilePhoto: typeof profilePhoto === "string" && profilePhoto.startsWith("https://") ? profilePhoto : null,
+  reputationScore, verificationStatus, isAvailable,
+});
 
 const getNearbyWorkers = async (req, res) => {
   try {
@@ -94,7 +103,13 @@ const getNearbyWorkers = async (req, res) => {
       });
     }
 
+    if (!Number.isFinite(radiusKm) || radiusKm <= 0 || radiusKm > 100 ||
+        typeof skill !== "string" || skill.length > 80) {
+      return res.status(400).json({ success: false, message: "Invalid search" });
+    }
+
     const query = {
+      user: { $nin: req.user.blockedUsers || [] },
       verificationStatus: "verified",
       isAvailable: true,
       location: {
@@ -114,7 +129,8 @@ const getNearbyWorkers = async (req, res) => {
       const searchTerms = searchText
         .toLowerCase()
         .split(/\s+/)
-        .filter(Boolean);
+        .filter(Boolean)
+        .map(term => term.replace(/[.*+?^{}$()|[\]\\]/g, "\\$&"));
 
       query.skills = {
         $elemMatch: {
@@ -140,7 +156,7 @@ const getNearbyWorkers = async (req, res) => {
 
     const workers = await Worker.find(query)
       .select(
-        "fullName phone skills experience hourlyRate serviceRadius languages bio profilePhoto location reputationScore verificationStatus isAvailable"
+        "fullName skills experience hourlyRate serviceRadius languages bio profilePhoto location reputationScore verificationStatus isAvailable"
       )
       .limit(20)
       .lean();
@@ -278,7 +294,7 @@ const getNearbyWorkers = async (req, res) => {
          */
         try {
           const response = await fetch(
-            "http://127.0.0.1:8000/ml/predict",
+            process.env.ML_PREDICT_URL || "http://127.0.0.1:8000/ml/predict",
             {
               method: "POST",
               headers: {
@@ -300,8 +316,8 @@ const getNearbyWorkers = async (req, res) => {
         }
 
         return {
-          ...worker,
-          distanceKm: Number(distanceKm.toFixed(2)),
+          ...publicWorker(worker),
+          distanceKm: Math.round(distanceKm),
           completedJobs,
           acceptanceRate: Number(
             acceptanceRate.toFixed(2)
@@ -342,7 +358,7 @@ const getNearbyWorkers = async (req, res) => {
       workers: rankedWorkers,
     });
   } catch (error) {
-    console.error("Nearby Workers Error:", error);
+    console.error("Nearby Workers Error:", error.name);
 
     return res.status(500).json({
       success: false,
@@ -405,7 +421,7 @@ const getMyProfile = async (req, res) => {
       worker,
     });
   } catch (error) {
-    console.error(error);
+    console.error(error.name);
 
     return res.status(500).json({
       success: false,
@@ -430,7 +446,22 @@ const updateMyProfile = async (req, res) => {
       });
     }
 
-    Object.assign(worker, req.body);
+    const editable = ["fullName", "bio", "experience", "serviceRadius", "hourlyRate"];
+    if (!req.body || Object.keys(req.body).some(key => !editable.includes(key))) {
+      return res.status(400).json({ success: false, message: "Invalid profile fields" });
+    }
+    const { fullName, bio, experience, serviceRadius, hourlyRate } = req.body;
+    if ((fullName !== undefined && (typeof fullName !== "string" || !fullName.trim())) ||
+        (bio !== undefined && typeof bio !== "string") ||
+        (experience !== undefined && (!Number.isFinite(experience) || experience < 0)) ||
+        (serviceRadius !== undefined && (!Number.isFinite(serviceRadius) || serviceRadius <= 0)) ||
+        (hourlyRate !== undefined && (!Number.isFinite(hourlyRate?.min) ||
+          !Number.isFinite(hourlyRate?.max) || hourlyRate.min < 0 || hourlyRate.max < hourlyRate.min))) {
+      return res.status(400).json({ success: false, message: "Check profile details and rates" });
+    }
+    for (const key of editable) {
+      if (Object.hasOwn(req.body, key)) worker[key] = req.body[key];
+    }
 
     await worker.save();
 
@@ -440,7 +471,7 @@ const updateMyProfile = async (req, res) => {
       worker,
     });
   } catch (error) {
-    console.error(error);
+    console.error(error.name);
 
     return res.status(500).json({
       success: false,
@@ -451,8 +482,10 @@ const updateMyProfile = async (req, res) => {
 
 const getWorkerById = async (req, res) => {
   try {
-    const worker = await Worker.findById(req.params.id)
-      .populate("user", "phone");
+    if (!require("mongoose").isObjectIdOrHexString(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid worker ID" });
+    }
+    const worker = await Worker.findOne({ _id: req.params.id, verificationStatus: "verified", user: { $nin: req.user.blockedUsers || [] } }).lean();
 
     if (!worker) {
       return res.status(404).json({
@@ -461,14 +494,11 @@ const getWorkerById = async (req, res) => {
       });
     }
 
-    return res.json({
-      success: true,
-      worker,
-    });
+    return res.json({ success: true, worker: publicWorker(worker) });
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Worker request failed",
     });
   }
 };
@@ -515,11 +545,11 @@ const getWorkerDashboard = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error(error);
+    console.error(error.name);
 
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Worker request failed",
     });
   }
 };
@@ -527,6 +557,9 @@ const getWorkerDashboard = async (req, res) => {
 const updateAvailability = async (req, res) => {
   try {
     const { isAvailable } = req.body;
+    if (typeof isAvailable !== "boolean") {
+      return res.status(400).json({ success: false, message: "Invalid availability" });
+    }
 
     const worker = await Worker.findOne({
       user: req.user._id,
@@ -549,51 +582,11 @@ const updateAvailability = async (req, res) => {
       isAvailable: worker.isAvailable,
     });
   } catch (error) {
-    console.error(error);
+    console.error(error.name);
 
     return res.status(500).json({
       success: false,
-      message: error.message,
-    });
-  }
-};
-
-const testML = async (req, res) => {
-  try {
-    const response = await fetch(
-      "http://127.0.0.1:8000/ml/predict",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          skill_match: 1,
-          distance_km: 2,
-          rating: 4.5,
-          experience_years: 5,
-          hourly_rate: 500,
-          is_available: 1,
-          is_verified: 1,
-          completed_jobs: 20,
-          acceptance_rate: 0.9,
-          completion_rate: 0.95,
-          customer_previous_jobs: 0,
-        }),
-      }
-    );
-
-    const data = await response.json();
-
-    return res.json({
-      success: true,
-      mlService: data,
-    });
-  } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "ML service is not reachable",
-      error: error.message,
+      message: "Worker request failed",
     });
   }
 };
@@ -602,7 +595,6 @@ module.exports = {
   registerWorker,
   getMyProfile,
   updateMyProfile,
-  testML,
   updateAvailability,
   getWorkerDashboard,
   getWorkerById,

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import {
-  ActivityIndicator,
+  ActivityIndicator, Button, Text,
   View,
 } from "react-native";
 import { router } from "expo-router";
@@ -11,11 +11,11 @@ export default function Index() {
   const {
     user,
     accessToken,
-    loading,
+    loading, restoreFailed, restoreSession,
   } = useAuth();
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || restoreFailed) return;
 
     if (!accessToken) {
       router.replace("/(auth)/login");
@@ -43,7 +43,7 @@ export default function Index() {
 
     router.replace("/role-select");
   }, [
-    loading,
+    loading, restoreFailed,
     accessToken,
     user?.role,
   ]);
@@ -56,7 +56,11 @@ export default function Index() {
         alignItems: "center",
       }}
     >
-      <ActivityIndicator size="large" />
+      {restoreFailed ? <>
+        <Text>Could not reach TrustLink. Check your connection.</Text>
+        <Button title="Retry" onPress={restoreSession} />
+        <Button title="Sign in again" onPress={() => router.replace("/(auth)/login")} />
+      </> : <ActivityIndicator size="large" />}
     </View>
   );
 }

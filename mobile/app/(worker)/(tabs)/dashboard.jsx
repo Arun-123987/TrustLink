@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from "react";
 import {
+  Alert,
   View,
   Text,
   StyleSheet,
@@ -36,11 +37,8 @@ export default function Dashboard() {
       const data = await getWorkerDashboard();
 
       setDashboard(data);
-    } catch (error) {
-      console.log(
-        "Dashboard error:",
-        error?.response?.data || error
-      );
+    } catch {
+      setDashboard(null);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -73,11 +71,8 @@ export default function Dashboard() {
           },
         };
       });
-    } catch (error) {
-      console.log(
-        "Availability error:",
-        error?.response?.data || error
-      );
+    } catch {
+      Alert.alert("Availability update failed", "Please retry.");
     }
   };
 
@@ -254,7 +249,7 @@ export default function Dashboard() {
         </Text>
 
         <Text style={styles.cardDesc}>
-          Settings, availability and logout
+          Reviews, privacy and logout
         </Text>
       </TouchableOpacity>
     </ScrollView>

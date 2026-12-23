@@ -5,6 +5,9 @@ const Worker = require("../models/Worker");
 
 const createJob = async (req, res) => {
   try {
+    if (req.user.role !== "customer") {
+      return res.status(403).json({ success: false, message: "Customer account required" });
+    }
     const {
       workerId,
       title,
@@ -14,7 +17,8 @@ const createJob = async (req, res) => {
     } = req.body;
 
     if (
-      !workerId ||
+      !require("mongoose").isObjectIdOrHexString(workerId) ||
+      ![title, description, address].every(value => typeof value === "string") ||
       !title?.trim() ||
       !description?.trim() ||
       !address?.trim() ||
@@ -33,6 +37,11 @@ const createJob = async (req, res) => {
         success: false,
         message: "Worker not found",
       });
+    }
+
+    if (req.user.blockedUsers?.some(id => String(id) === String(worker.user)) ||
+        await require("../models/User").exists({ _id: worker.user, blockedUsers: req.user._id })) {
+      return res.status(403).json({ success: false, message: "Booking unavailable" });
     }
 
     if (worker.verificationStatus !== "verified") {
@@ -147,7 +156,7 @@ const createJob = async (req, res) => {
       job,
     });
   } catch (error) {
-    console.error("Create Job Error:", error);
+    console.error("Create Job Error:", error.name);
 
     return res.status(500).json({
       success: false,
@@ -174,14 +183,26 @@ const getWorkerJobs = async (req, res) => {
       worker: worker._id,
     })
       .populate("customer", "name displayName phone")
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 }).lean();
+
+    for (const job of jobs) {
+      if (req.user.blockedUsers?.some(id => String(id) === String(job.customer?._id))) {
+        job.title = "Blocked customer";
+        job.description = "";
+        delete job.customer;
+        delete job.address;
+      } else if (job.status !== "accepted") {
+        delete job.address;
+        if (job.customer) job.customer = { _id: job.customer._id, displayName: job.customer.displayName };
+      }
+    }
 
     return res.json({
       success: true,
       jobs,
     });
   } catch (error) {
-    console.error("Get Worker Jobs Error:", error);
+    console.error("Get Worker Jobs Error:", error.name);
 
     return res.status(500).json({
       success: false,
@@ -204,11 +225,11 @@ const acceptJob = async (req, res) => {
       });
     }
 
-    const job = await JobRequest.findOne({
+    const job = await JobRequest.findOneAndUpdate({
       _id: req.params.id,
       worker: worker._id,
       status: "pending",
-    });
+    }, { $set: { status: "accepted" } }, { new: true });
 
     if (!job) {
       return res.status(404).json({
@@ -217,17 +238,13 @@ const acceptJob = async (req, res) => {
       });
     }
 
-    job.status = "accepted";
-
-    await job.save();
-
     return res.json({
       success: true,
       message: "Job accepted",
       job,
     });
   } catch (error) {
-    console.error("Accept Job Error:", error);
+    console.error("Accept Job Error:", error.name);
 
     return res.status(500).json({
       success: false,
@@ -250,11 +267,11 @@ const rejectJob = async (req, res) => {
       });
     }
 
-    const job = await JobRequest.findOne({
+    const job = await JobRequest.findOneAndUpdate({
       _id: req.params.id,
       worker: worker._id,
       status: "pending",
-    });
+    }, { $set: { status: "rejected" } }, { new: true });
 
     if (!job) {
       return res.status(404).json({
@@ -263,17 +280,13 @@ const rejectJob = async (req, res) => {
       });
     }
 
-    job.status = "rejected";
-
-    await job.save();
-
     return res.json({
       success: true,
       message: "Job rejected",
-      job,
+      job: { _id: job._id, status: job.status },
     });
   } catch (error) {
-    console.error("Reject Job Error:", error);
+    console.error("Reject Job Error:", error.name);
 
     return res.status(500).json({
       success: false,
@@ -296,11 +309,11 @@ const completeJob = async (req, res) => {
       });
     }
 
-    const job = await JobRequest.findOne({
+    const job = await JobRequest.findOneAndUpdate({
       _id: req.params.id,
       worker: worker._id,
       status: "accepted",
-    });
+    }, { $set: { status: "completed" } }, { new: true });
 
     if (!job) {
       return res.status(404).json({
@@ -309,17 +322,13 @@ const completeJob = async (req, res) => {
       });
     }
 
-    job.status = "completed";
-
-    await job.save();
-
     return res.json({
       success: true,
       message: "Job marked as completed",
       job,
     });
   } catch (error) {
-    console.error("Complete Job Error:", error);
+    console.error("Complete Job Error:", error.name);
 
     return res.status(500).json({
       success: false,
@@ -331,13 +340,13 @@ const completeJob = async (req, res) => {
 // Customer: cancel pending or accepted booking
 const cancelJob = async (req, res) => {
   try {
-    const job = await JobRequest.findOne({
+    const job = await JobRequest.findOneAndUpdate({
       _id: req.params.id,
       customer: req.user._id,
       status: {
         $in: ["pending", "accepted"],
       },
-    });
+    }, { $set: { status: "cancelled" } }, { new: true });
 
     if (!job) {
       return res.status(404).json({
@@ -347,17 +356,13 @@ const cancelJob = async (req, res) => {
       });
     }
 
-    job.status = "cancelled";
-
-    await job.save();
-
     return res.json({
       success: true,
       message: "Booking cancelled",
       job,
     });
   } catch (error) {
-    console.error("Cancel Job Error:", error);
+    console.error("Cancel Job Error:", error.name);
 
     return res.status(500).json({
       success: false,
@@ -385,7 +390,7 @@ const getCustomerJobs = async (req, res) => {
       jobs,
     });
   } catch (error) {
-    console.error("Get Customer Jobs Error:", error);
+    console.error("Get Customer Jobs Error:", error.name);
 
     return res.status(500).json({
       success: false,

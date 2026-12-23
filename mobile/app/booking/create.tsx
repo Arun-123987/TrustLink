@@ -53,7 +53,7 @@ export default function CreateBookingScreen() {
 
     const date = new Date(scheduledDate);
 
-    if (Number.isNaN(date.getTime())) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(scheduledDate) || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== scheduledDate) {
       Alert.alert(
         "Invalid date",
         "Use this format: YYYY-MM-DD"
@@ -94,10 +94,6 @@ export default function CreateBookingScreen() {
         );
       }
     } catch (error: any) {
-      console.log(
-        "Create booking error:",
-        error?.response?.data || error
-      );
 
       Alert.alert(
         "Booking Failed",

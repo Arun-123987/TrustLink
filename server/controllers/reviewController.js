@@ -11,7 +11,8 @@ const createReview = async (req, res) => {
       tags,
     } = req.body;
 
-    if (!jobId || !rating) {
+    if (!require("mongoose").isObjectIdOrHexString(jobId) ||
+        (comment != null && (typeof comment !== "string" || comment.length > 500)) || !rating) {
       return res.status(400).json({
         success: false,
         message: "Job and rating are required",
@@ -116,7 +117,10 @@ const createReview = async (req, res) => {
       workerRating: worker.reputationScore,
     });
   } catch (error) {
-    console.error("Create Review Error:", error);
+    if (error.code === 11000) {
+      return res.status(409).json({ success: false, message: "Booking already reviewed" });
+    }
+    console.error("Create Review Error:", error.name);
 
     return res.status(500).json({
       success: false,
@@ -129,6 +133,7 @@ const getWorkerReviews = async (req, res) => {
   try {
     const reviews = await Review.find({
       worker: req.params.workerId,
+      customer: { $nin: req.user.blockedUsers || [] },
     })
       .populate("customer", "displayName name")
       .sort({ createdAt: -1 });
@@ -139,7 +144,7 @@ const getWorkerReviews = async (req, res) => {
       reviews,
     });
   } catch (error) {
-    console.error("Get Reviews Error:", error);
+    console.error("Get Reviews Error:", error.name);
 
     return res.status(500).json({
       success: false,

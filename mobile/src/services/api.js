@@ -1,9 +1,10 @@
-import axios from "axios";
+import axios, { create } from "axios";
+import { router } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 
-const api = axios.create({
-  baseURL: "http://10.0.2.2:5000/api",
-  timeout: 10000,
+const api = create({
+  baseURL: process.env.EXPO_PUBLIC_API_URL || "https://trustlink-ppvb.onrender.com/api",
+  timeout: 30000,
   headers: {
     "Content-Type": "application/json",
   },
@@ -71,7 +72,8 @@ api.interceptors.response.use(
 
           const response = await axios.post(
             `${api.defaults.baseURL}/auth/refresh`,
-            { refreshToken }
+            { refreshToken },
+            { timeout: api.defaults.timeout }
           );
 
           const {
@@ -79,6 +81,9 @@ api.interceptors.response.use(
             refreshToken: newRefreshToken,
           } = response.data;
 
+          if (refreshToken !== await getRefreshToken()) {
+            throw new Error("Session changed");
+          }
           await saveTokens(
             accessToken,
             newRefreshToken
@@ -99,7 +104,12 @@ api.interceptors.response.use(
 
       return api(originalRequest);
     } catch (refreshError) {
-      await clearTokens();
+      if (refreshError.response?.status === 401 || refreshError.message === "No refresh token") {
+        if (originalRequest.headers.Authorization === "Bearer " + await getAccessToken()) {
+          await clearTokens();
+          if (originalRequest.url !== "/auth/me") router.replace("/(auth)/login");
+        }
+      }
 
       return Promise.reject(refreshError);
     }

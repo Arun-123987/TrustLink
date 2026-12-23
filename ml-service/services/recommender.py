@@ -1,7 +1,9 @@
+from pathlib import Path
+
 import joblib
 import pandas as pd
 
-MODEL_PATH = "models/recommendation_model.pkl"
+MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "recommendation_model.pkl"
 
 bundle = joblib.load(MODEL_PATH)
 

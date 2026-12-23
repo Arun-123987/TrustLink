@@ -12,7 +12,12 @@ app.use(cors());
 
 app.use(helmet());
 
-app.use(morgan("dev"));
+// Exclude query strings containing coordinates.
+app.use(morgan(":method :status :response-time ms"));
+app.use("/api", (req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
 
 app.use(
   rateLimit({

@@ -23,7 +23,7 @@ export default function useLocation() {
 
   useEffect(() => {
     refresh();
-  }, []);
+  }, [refresh]);
 
   return {
     location,

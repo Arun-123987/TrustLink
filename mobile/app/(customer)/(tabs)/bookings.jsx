@@ -65,10 +65,6 @@ export default function CustomerBookingsScreen() {
         setJobs([]);
       }
     } catch (err) {
-      console.log(
-        "Customer bookings error:",
-        err?.response?.data || err
-      );
 
       setError(
         err?.response?.data?.message ||
@@ -111,10 +107,6 @@ export default function CustomerBookingsScreen() {
         );
       }
     } catch (err) {
-      console.log(
-        "Cancel booking error:",
-        err?.response?.data || err
-      );
 
       Alert.alert(
         "Cancellation Failed",

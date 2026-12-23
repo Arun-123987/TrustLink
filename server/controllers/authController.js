@@ -42,6 +42,9 @@ const login = async (req, res) => {
       isNewUser = true;
     }
 
+    if (!user.isActive) {
+      return res.status(403).json({ success: false, message: "Account inactive" });
+    }
     user.lastLogin = new Date();
 
     const accessToken = generateAccessToken(user);
@@ -65,12 +68,10 @@ const login = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("===== AUTH ERROR =====");
-    console.error(error);
-
-    return res.status(401).json({
+    const invalid = ["auth/argument-error", "auth/id-token-expired", "auth/id-token-revoked"].includes(error.code);
+    return res.status(invalid ? 401 : 503).json({
       success: false,
-      message: error.message,
+      message: invalid ? "Sign in again" : "Login temporarily unavailable",
     });
   }
 };
@@ -98,7 +99,7 @@ const getCurrentUser = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Unable to retrieve account",
     });
   }
 };
@@ -130,7 +131,7 @@ const refreshAccessToken = async (req, res) => {
 
     const user = await User.findById(decoded.id);
 
-    if (!user || !user.refreshToken) {
+    if (!user || !user.isActive || !user.refreshToken) {
       return res.status(401).json({
         success: false,
         message: "Session no longer exists",
@@ -147,8 +148,13 @@ const refreshAccessToken = async (req, res) => {
     const newAccessToken = generateAccessToken(user);
     const newRefreshToken = generateRefreshToken(user);
 
-    user.refreshToken = newRefreshToken;
-    await user.save();
+    const result = await User.updateOne(
+      { _id: user._id, refreshToken, isActive: true },
+      { $set: { refreshToken: newRefreshToken } }
+    );
+    if (!result.matchedCount) {
+      return res.status(401).json({ success: false, message: "Session changed" });
+    }
 
     return res.status(200).json({
       success: true,
@@ -156,7 +162,7 @@ const refreshAccessToken = async (req, res) => {
       refreshToken: newRefreshToken,
     });
   } catch (error) {
-    console.error("Refresh Token Error:", error);
+
 
     return res.status(500).json({
       success: false,

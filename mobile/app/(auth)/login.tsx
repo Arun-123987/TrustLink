@@ -1,9 +1,10 @@
+import AccountActions from "@/src/components/AccountActions";
 import { useState } from "react";
 import { router } from "expo-router";
 import { sendOTP } from "@/src/services/authService";
 import { useAuth } from "@/src/context/AuthContext";
 import {
-  View,
+  ScrollView, Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -12,39 +13,28 @@ import {
 } from "react-native";
 
 export default function LoginScreen() {
+  const [accepted, setAccepted] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [phone, setPhone] = useState("");
   const { setConfirmation } = useAuth();
 
   const handleSendOTP = async () => {
-    console.log("Step 1: Button pressed");
-
+    if (busy) return;
+    if (!accepted) return Alert.alert("Accept the terms and community rules first.");
+    if (!/^[6-9]\d{9}$/.test(phone)) return Alert.alert("Enter a valid Indian mobile number");
+    setBusy(true);
     try {
-      console.log("Step 2: Calling sendOTP");
-
-      const confirmation = await sendOTP(phone);
-
-     console.log("✅ Confirmation received");
-
-      // Save confirmation object into AuthContext instead of global
-      setConfirmation(confirmation);
-
-      console.log("Step 4: Navigating to OTP");
-
-      router.push({
-  pathname: "/(auth)/otp",
-  params: { phone },
-});
-    } catch (error: any) {
-      console.log("Step ERROR:", error);
-      Alert.alert(
-        "Firebase Error",
-        `${error?.code}\n\n${error?.message}`
-      );
+      setConfirmation(await sendOTP(phone));
+      router.push("/(auth)/otp");
+    } catch {
+      Alert.alert("Could not send OTP", "Check the number and connection, then try again later.");
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.title}>TrustLink</Text>
 
       <Text style={styles.subtitle}>
@@ -60,21 +50,25 @@ export default function LoginScreen() {
         onChangeText={setPhone}
       />
 
+      <Text style={{ marginTop: 14 }}>I accept the terms and community rules. No harassment, scams or abusive content.</Text>
+      <Switch accessibilityLabel="Accept terms and community rules" value={accepted} onValueChange={setAccepted} />
       <TouchableOpacity
         style={styles.button}
+        disabled={busy}
         onPress={handleSendOTP}
       >
         <Text style={styles.buttonText}>
-          Send OTP
+          {busy ? "Sending…" : "Send OTP"}
         </Text>
       </TouchableOpacity>
-    </View>
+      <AccountActions signedIn={false} />
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: "center",
     padding: 24,
     backgroundColor: "#ffffff",

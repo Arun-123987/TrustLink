@@ -1,3 +1,4 @@
+import AccountActions from "@/src/components/AccountActions";
 import { View, Text, TouchableOpacity, StyleSheet, Alert } from "react-native";
 import { router } from "expo-router";
 import { selectRole } from "@/src/services/userApi";
@@ -7,13 +8,13 @@ export default function RoleSelectScreen() {
     try {
       await selectRole("customer");
       router.replace("/(customer)/(tabs)/home");
-    } catch (err) {
+    } catch {
       Alert.alert("Error", "Unable to select customer role");
     }
   };
 
   const handleWorker = () => {
-    router.replace("/worker/register");
+    router.push("/worker/register");
   };
 
   return (
@@ -45,6 +46,7 @@ export default function RoleSelectScreen() {
           Find trusted professionals near you.
         </Text>
       </TouchableOpacity>
+      <AccountActions />
     </View>
   );
 }

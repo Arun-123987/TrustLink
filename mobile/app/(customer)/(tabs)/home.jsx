@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -26,7 +26,10 @@ export default function Home() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
 
+  const [submitted, setSubmitted] = useState("");
+  const request = useRef(0);
   const loadWorkers = useCallback(async () => {
+    const current = ++request.current;
     if (!location) return;
 
     try {
@@ -37,35 +40,37 @@ export default function Home() {
         latitude: location.latitude,
         longitude: location.longitude,
         radius: 10,
-        skill: search.trim(),
+        skill: submitted,
       });
 
-      setWorkers(data?.workers || []);
-    } catch (err) {
-      console.log("Nearby workers error:", err);
+      if (request.current === current) setWorkers(data?.workers || []);
+    } catch {
+      if (request.current !== current) return;
+      setWorkers([]);
       setError("Unable to load workers.");
     } finally {
-      setLoading(false);
+      if (request.current === current) setLoading(false);
     }
-  }, [location, search]);
+  }, [location, submitted]);
 
- useEffect(() => {
-  setWorkers([]);
-}, [location]);
+  useEffect(() => {
+    loadWorkers();
+    return () => { request.current += 1; };
+  }, [loadWorkers]);
+
+  const submitSearch = () => {
+    if (submitted === search.trim()) loadWorkers();
+    else setSubmitted(search.trim());
+  };
 
   const handleRefresh = async () => {
-  try {
     setRefreshing(true);
-
-    await refresh();
-
-    if (search.trim()) {
-      await loadWorkers();
+    try {
+      await refresh();
+    } finally {
+      setRefreshing(false);
     }
-  } finally {
-    setRefreshing(false);
-  }
-};
+  };
 
   const renderWorker = ({ item }) => {
     const skills = item.skills || [];
@@ -172,13 +177,14 @@ export default function Home() {
   value={search}
   onChangeText={setSearch}
   returnKeyType="search"
-  onSubmitEditing={loadWorkers}
+  maxLength={80}
+  onSubmitEditing={submitSearch}
 />
 
 <TouchableOpacity
   style={styles.searchButton}
-  onPress={loadWorkers}
-  disabled={loading || !search.trim()}
+  onPress={submitSearch}
+  disabled={loading}
 >
   {loading ? (
     <ActivityIndicator color="#fff" />
@@ -227,15 +233,14 @@ export default function Home() {
           </>
         }
         ListEmptyComponent={
-          !loading ? (
+          !loading && !error ? (
             <View style={styles.empty}>
               <Text style={styles.emptyIcon}>🔍</Text>
               <Text style={styles.emptyTitle}>
                 No workers found
               </Text>
               <Text style={styles.emptyText}>
-                Try searching for another service or increase the
-                search area.
+                Clear the search to see all available workers nearby.
               </Text>
             </View>
           ) : null

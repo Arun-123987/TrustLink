@@ -14,87 +14,48 @@ import { backendLogin } from "@/src/services/authApi";
 import { saveTokens } from "@/src/utils/secureStorage";
 
 export default function OTPScreen() {
+  const [busy, setBusy] = useState(false);
   const [otp, setOtp] = useState("");
 
   const {
-    confirmation,
+    confirmation, setConfirmation,
     setUser,
     setAccessToken,
     setRefreshToken,
   } = useAuth();
 
   const verifyOTP = async () => {
-    if (otp.length !== 6) {
-      Alert.alert("Invalid OTP");
+    if (busy) return;
+    if (!confirmation) {
+      Alert.alert("Request a new OTP");
+      router.replace("/(auth)/login");
       return;
     }
-
+    if (!/^\d{6}$/.test(otp)) return Alert.alert("Enter a six-digit OTP");
+    setBusy(true);
     try {
-      console.log("1️⃣ Verifying OTP");
       const credential = await confirmation.confirm(otp);
-
-      console.log("2️⃣ OTP verified");
-
-      const idToken = await credential.user.getIdToken(true);
-
-      console.log("3️⃣ Firebase ID token received");
-
-      const data = await backendLogin(idToken);
-
-      console.log("4️⃣ Backend response:");
-      console.log(JSON.stringify(data, null, 2));
-
-      console.log("5️⃣ Saving tokens...");
+      const data = await backendLogin(await credential.user.getIdToken(true));
       await saveTokens(data.accessToken, data.refreshToken);
-
-      console.log("6️⃣ Tokens saved");
-
-      console.log("7️⃣ Updating AuthContext");
       setUser(data.user);
       setAccessToken(data.accessToken);
       setRefreshToken(data.refreshToken);
-
-      console.log("8️⃣ Navigation decision:", data.isNewUser);
-
-      const role = data.user.role;
-
-      switch (role) {
-        case "pending":
-          router.replace("/role-select");
-          break;
-
-        case "worker":
-  router.replace("/(worker)/(tabs)/dashboard");
-  break;
-
-case "customer":
-  router.replace("/(customer)/(tabs)/home");
-  break;
-
-case "admin":
-  Alert.alert("Admin module not implemented");
-  break;
-
-        default:
-          Alert.alert("Unknown user role");
+      setConfirmation(null);
+      switch (data.user.role) {
+        case "admin": router.replace("/admin"); break;
+        case "worker": router.replace("/(worker)/(tabs)/dashboard"); break;
+        case "customer": router.replace("/(customer)/(tabs)/home"); break;
+        default: router.replace("/role-select");
       }
-
-      console.log("9️⃣ Navigation complete");
     } catch (error: any) {
-      console.log("❌ VERIFY OTP ERROR");
-      console.log(error);
-
-      if (error.response) {
-        console.log("Response:", error.response.data);
+      if (error.code === "auth/invalid-verification-code") {
+        Alert.alert("Incorrect OTP", "Check the code and try again.");
+      } else {
+        Alert.alert("Sign-in failed", "Check your connection and request a new OTP.");
+        router.replace("/(auth)/login");
       }
-
-      if (error.message) {
-        console.log("Message:", error.message);
-      }
-
-      console.log("Stack:", error.stack);
-
-      Alert.alert("OTP Verification Failed");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -113,10 +74,11 @@ case "admin":
 
       <TouchableOpacity
         style={styles.button}
+        disabled={busy}
         onPress={verifyOTP}
       >
         <Text style={styles.buttonText}>
-          Verify OTP
+          {busy ? "Signing in…" : "Verify OTP"}
         </Text>
       </TouchableOpacity>
     </View>

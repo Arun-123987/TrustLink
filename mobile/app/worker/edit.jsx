@@ -1,6 +1,5 @@
 import React, { useEffect } from "react";
 import {
-  View,
   Text,
   TextInput,
   TouchableOpacity,
@@ -24,10 +23,7 @@ export default function EditProfile() {
   } = useForm();
 
   useEffect(() => {
-    loadProfile();
-  }, []);
-
-  const loadProfile = async () => {
+    const loadProfile = async () => {
     try {
       const data = await getMyWorkerProfile();
 
@@ -42,7 +38,9 @@ export default function EditProfile() {
     } catch {
       Alert.alert("Error", "Unable to load profile");
     }
-  };
+    };
+    loadProfile();
+  }, [reset]);
 
   const onSubmit = async (form) => {
     try {
