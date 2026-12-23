@@ -1,6 +1,9 @@
+import SafetyActions from "@/src/components/SafetyActions";
+import AccountActions from "@/src/components/AccountActions";
 import React, { useCallback, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import {
+  Alert,
   ActivityIndicator,
   RefreshControl,
   ScrollView,
@@ -10,10 +13,11 @@ import {
   View,
 } from "react-native";
 
-import { logout } from "@/src/utils/logout";
+import { useLogout } from "@/src/utils/logout";
 import api from "@/src/services/api";
 
 export default function WorkerProfile() {
+  const logout = useLogout();
   const [worker, setWorker] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -41,11 +45,8 @@ export default function WorkerProfile() {
           reviewsResponse.data.reviews || []
         );
       }
-    } catch (error) {
-      console.log(
-        "Worker profile error:",
-        error?.response?.data || error
-      );
+    } catch {
+      Alert.alert("Could not load profile or reviews", "Pull down to retry.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -203,6 +204,7 @@ export default function WorkerProfile() {
                 </Text>
               )}
 
+              <SafetyActions kind="review" contentId={review._id} onBlock={loadProfile} />
               {review.createdAt ? (
                 <Text style={styles.date}>
                   {new Date(
@@ -224,6 +226,7 @@ export default function WorkerProfile() {
   </Text>
 </TouchableOpacity>
 
+      <AccountActions />
       <TouchableOpacity
         style={styles.logoutButton}
         onPress={logout}

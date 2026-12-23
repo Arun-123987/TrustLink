@@ -1,3 +1,4 @@
+import SafetyActions from "@/src/components/SafetyActions";
 import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
@@ -66,10 +67,6 @@ export default function WorkerJobsScreen() {
         setJobs([]);
       }
     } catch (err) {
-      console.log(
-        "Worker jobs error:",
-        err?.response?.data || err
-      );
 
       setError(
         err?.response?.data?.message ||
@@ -123,7 +120,7 @@ export default function WorkerJobsScreen() {
             ? "Job Accepted"
             : "Job Rejected",
           action === "accept"
-            ? "The customer has been notified of the accepted booking."
+            ? "The customer can see the updated booking status."
             : "The booking request has been rejected."
         );
 
@@ -131,10 +128,6 @@ export default function WorkerJobsScreen() {
         await fetchJobs(false);
       }
     } catch (err) {
-      console.log(
-        "Update job error:",
-        err?.response?.data || err
-      );
 
       Alert.alert(
         "Action Failed",
@@ -174,10 +167,6 @@ export default function WorkerJobsScreen() {
       await fetchJobs(false);
     }
   } catch (err) {
-    console.log(
-      "Complete job error:",
-      err?.response?.data || err
-    );
 
     Alert.alert(
       "Action Failed",
@@ -269,6 +258,7 @@ export default function WorkerJobsScreen() {
           </View>
         </View>
 
+        {customer && <SafetyActions kind="job" contentId={item._id} onBlock={() => fetchJobs(false)} />}
         <View style={styles.divider} />
 
         <Text style={styles.label}>
@@ -296,7 +286,7 @@ export default function WorkerJobsScreen() {
         </Text>
 
         <Text style={styles.address}>
-          📍 {item.address}
+          📍 {item.address || (item.status === "pending" ? "Address shared after acceptance" : "Address hidden")}
         </Text>
 
         {item.status === "pending" && (

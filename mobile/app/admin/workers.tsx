@@ -72,10 +72,6 @@ export default function AdminWorkers() {
     } catch (error) {
       const err = error as ApiError;
 
-      console.log(
-        "Pending workers error:",
-        err.response?.data || error
-      );
 
       Alert.alert(
         "Error",
@@ -133,10 +129,6 @@ export default function AdminWorkers() {
     } catch (error) {
       const err = error as ApiError;
 
-      console.log(
-        "Worker verification error:",
-        err.response?.data || error
-      );
 
       Alert.alert(
         "Error",

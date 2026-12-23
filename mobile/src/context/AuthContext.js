@@ -25,11 +25,15 @@ export const AuthProvider = ({ children }) => {
   const [refreshToken, setRefreshToken] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  const [restoreFailed, setRestoreFailed] = useState(false);
+
   useEffect(() => {
     restoreSession();
   }, []);
 
   const restoreSession = async () => {
+    setLoading(true);
+    setRestoreFailed(false);
     try {
       const token = await SecureStore.getItemAsync(
         "accessToken"
@@ -42,31 +46,18 @@ export const AuthProvider = ({ children }) => {
         return;
       }
 
-      if (token) {
-        setAccessToken(token);
-      }
-
-      if (storedRefreshToken) {
-        setRefreshToken(storedRefreshToken);
-      }
-
       const data = await getCurrentUser();
-
-      if (data?.user) {
-        setUser(data.user);
-      }
+      if (!data?.user) throw new Error("Missing account");
+      setAccessToken(await SecureStore.getItemAsync("accessToken"));
+      setRefreshToken(await SecureStore.getItemAsync("refreshToken"));
+      setUser(data.user);
     } catch (error) {
-      console.log(
-        "Session restore failed:",
-        error.message
-      );
-
-      setUser(EMPTY_USER);
-      setAccessToken(null);
-      setRefreshToken(null);
-
-      await SecureStore.deleteItemAsync("accessToken");
-      await SecureStore.deleteItemAsync("refreshToken");
+      if (error.response?.status === 401) {
+        await SecureStore.deleteItemAsync("accessToken");
+        await SecureStore.deleteItemAsync("refreshToken");
+      } else {
+        setRestoreFailed(true);
+      }
     } finally {
       setLoading(false);
     }
@@ -86,6 +77,8 @@ export const AuthProvider = ({ children }) => {
     setRefreshToken,
 
     loading,
+    restoreFailed,
+    restoreSession,
   };
 
   return (

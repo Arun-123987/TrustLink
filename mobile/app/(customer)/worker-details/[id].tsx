@@ -1,3 +1,4 @@
+import SafetyActions from "@/src/components/SafetyActions";
 import React, { useCallback, useEffect, useState } from "react";
 import api from "@/src/services/api";
 import {
@@ -75,8 +76,7 @@ export default function WorkerDetailsScreen() {
       const data = await getWorkerById(id);
 
       setWorker(data?.worker || null);
-    } catch (error) {
-      console.log("Worker details error:", error);
+    } catch {
       setError("Unable to load worker profile.");
     } finally {
       setLoading(false);
@@ -96,14 +96,7 @@ export default function WorkerDetailsScreen() {
       } else {
         setReviews([]);
       }
-    } catch (error: unknown) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : "Unable to load reviews.";
-
-      console.log("Load reviews error:", message);
-
+    } catch {
       setReviews([]);
     } finally {
       setReviewsLoading(false);
@@ -126,17 +119,13 @@ export default function WorkerDetailsScreen() {
    */
   const handleBack = () => {
     try {
-      console.log("BACK BUTTON PRESSED");
 
       if (router.canGoBack()) {
-        console.log("CAN GO BACK: YES");
         router.back();
       } else {
-        console.log("CAN GO BACK: NO");
         router.replace("/(customer)/(tabs)/home");
       }
-    } catch (error) {
-      console.log("Back navigation error:", error);
+    } catch {
 
       router.replace("/(customer)/(tabs)/home");
     }
@@ -218,15 +207,13 @@ export default function WorkerDetailsScreen() {
   <TouchableOpacity
     style={styles.backButton}
     activeOpacity={0.5}
-    onPress={() => {
-      console.log("BACK BUTTON PRESSED");
-      router.replace("/(customer)/(tabs)/home");
-    }}
+    onPress={handleBack}
   >
     <Text style={styles.backText}>← Back</Text>
   </TouchableOpacity>
 </View>
 
+        <SafetyActions kind="worker" contentId={worker._id} onBlock={() => router.replace("/(customer)/(tabs)/home")} />
         {/* PROFILE HEADER */}
         <View style={styles.profileHeader}>
           {worker.profilePhoto ? (
@@ -476,6 +463,7 @@ export default function WorkerDetailsScreen() {
                       </View>
                     )}
 
+                  <SafetyActions kind="review" contentId={review._id} onBlock={() => loadReviews(worker._id)} />
                   <Text style={styles.reviewDate}>
                     {new Date(
                       review.createdAt

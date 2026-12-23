@@ -14,7 +14,7 @@ import {
 import { router, useFocusEffect } from "expo-router";
 
 import api from "@/src/services/api";
-import { logout } from "@/src/utils/logout";
+import { useLogout } from "@/src/utils/logout";
 
 type AdminStats = {
   totalUsers: number;
@@ -41,6 +41,7 @@ type StatCardProps = {
 };
 
 export default function AdminDashboard() {
+  const logout = useLogout();
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -53,10 +54,6 @@ export default function AdminDashboard() {
     } catch (error) {
       const err = error as ApiError;
 
-      console.log(
-        "Admin dashboard error:",
-        err.response?.data || error
-      );
 
       Alert.alert(
         "Error",

@@ -46,7 +46,7 @@ const getDashboard = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("Admin dashboard error:", error);
+    console.error("Admin dashboard error:", error.name);
 
     res.status(500).json({
       success: false,
@@ -68,7 +68,7 @@ const getPendingWorkers = async (req, res) => {
       workers,
     });
   } catch (error) {
-    console.error("Pending workers error:", error);
+    console.error("Pending workers error:", error.name);
 
     res.status(500).json({
       success: false,
@@ -98,7 +98,7 @@ const verifyWorker = async (req, res) => {
       worker,
     });
   } catch (error) {
-    console.error("Verify worker error:", error);
+    console.error("Verify worker error:", error.name);
 
     res.status(500).json({
       success: false,
@@ -128,7 +128,7 @@ const rejectWorker = async (req, res) => {
       worker,
     });
   } catch (error) {
-    console.error("Reject worker error:", error);
+    console.error("Reject worker error:", error.name);
 
     res.status(500).json({
       success: false,

@@ -134,6 +134,7 @@ export default function SkillsScreen() {
   };
 
   const submit = async () => {
+    if (selectedSkills.length > 5) return Alert.alert("Choose up to five skills");
     if (selectedSkills.length === 0) {
       Alert.alert(
         "Select at least one skill",
@@ -165,6 +166,7 @@ export default function SkillsScreen() {
           {
             text: "Continue",
             onPress: () => {
+              if (router.canDismiss()) router.dismissAll();
               router.replace("/(worker)/(tabs)/dashboard");
             },
           },
@@ -174,7 +176,6 @@ export default function SkillsScreen() {
         }
       );
     } catch (error) {
-      console.log("Worker registration error:", error);
 
       Alert.alert(
         "Error",

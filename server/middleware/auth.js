@@ -3,7 +3,6 @@ const User = require("../models/User");
 
 const auth = async (req, res, next) => {
   try {
-    console.log("Authorization Header:", req.headers.authorization);
 
     const authHeader = req.headers.authorization;
 
@@ -21,11 +20,10 @@ const auth = async (req, res, next) => {
       process.env.JWT_ACCESS_SECRET
     );
 
-    console.log("Decoded Token:", decoded);
 
     const user = await User.findById(decoded.id).select("-refreshToken");
 
-    if (!user) {
+    if (!user || !user.isActive) {
       return res.status(401).json({
         success: false,
         message: "User not found",
@@ -36,7 +34,9 @@ const auth = async (req, res, next) => {
 
     next();
   } catch (error) {
-    console.error("Auth Middleware Error:", error.message);
+    if (!(error instanceof jwt.JsonWebTokenError)) {
+      return res.status(503).json({ success: false, message: "Session check unavailable" });
+    }
 
     return res.status(401).json({
       success: false,

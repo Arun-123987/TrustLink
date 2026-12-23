@@ -35,4 +35,16 @@ router.patch(
   rejectWorker
 );
 
+router.get("/deletion-requests", auth, admin, async (req, res) => {
+  const User = require("../models/User");
+  const requests = await User.find({ deletionRequestedAt: { $ne: null } })
+    .select("deletionRequestedAt role").sort({ deletionRequestedAt: 1 });
+  res.json({ success: true, requests });
+});
+
+router.get("/reports", auth, admin, async (req, res) => {
+  const reports = await require("../models/Report").find({ resolvedAt: null }).sort({ createdAt: 1 });
+  res.json({ success: true, reports });
+});
+
 module.exports = router;

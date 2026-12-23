@@ -1,19 +1,14 @@
+import AccountActions from "@/src/components/AccountActions";
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
-import { logout } from "@/src/utils/logout";
+import { useLogout } from "@/src/utils/logout";
 
 export default function CustomerProfile() {
+  const logout = useLogout();
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Customer Profile</Text>
 
-      <TouchableOpacity style={styles.button}>
-        <Text>Edit Profile</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.button}>
-        <Text>Settings</Text>
-      </TouchableOpacity>
-
+      <AccountActions />
       <TouchableOpacity
         style={[styles.button, styles.logout]}
         onPress={logout}

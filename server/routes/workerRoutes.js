@@ -14,7 +14,6 @@ const {
   getWorkerById,
   getWorkerDashboard,
   updateAvailability,
-  testML
 } = require("../controllers/workerController");
 
 // Register Worker
@@ -39,5 +38,4 @@ GET /workers/nearby?lat=12.97&lng=77.59&radius=5&skill=Plumber
 router.get("/dashboard", auth, getWorkerDashboard);
 router.put("/availability", auth, updateAvailability);
 router.get("/:id", auth, getWorkerById);
-router.get("/test-ml", auth, testML);
 module.exports = router;

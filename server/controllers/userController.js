@@ -2,8 +2,9 @@ const User = require("../models/User");
 
 const selectRole = async (req, res) => {
   try {
-    console.log("req.user =", req.user);
-console.log("req.body =", req.body);
+    if (req.user.role !== "pending") {
+      return res.status(409).json({ success: false, message: "Role already selected" });
+    }
     const { role } = req.body;
 
     if (!["customer", "worker"].includes(role)) {
@@ -34,11 +35,11 @@ console.log("req.body =", req.body);
       role: user.role,
     });
   } catch (err) {
-  console.error(err);
+  console.error(err.name);
 
   res.status(500).json({
     success: false,
-    message: err.message,
+    message: "Unable to select role",
   });
 }
 };

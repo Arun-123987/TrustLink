@@ -20,6 +20,7 @@ const generateRefreshToken = (user) => {
     },
     process.env.JWT_REFRESH_SECRET,
     {
+      jwtid: require("node:crypto").randomUUID(),
       expiresIn: process.env.REFRESH_TOKEN_EXPIRES || "7d",
     }
   );
